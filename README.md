@@ -67,7 +67,7 @@ To set up the project for local development, follow these steps:
 
 2.  **Clone the repository:**
     ```bash
-    git clone https://github.com/your-username/secure-file-upload-system.git
+    git clone https://github.com/faruq2991/secure-file-upload-system.git
     cd secure-file-upload-system
     ```
 
@@ -229,11 +229,3 @@ The system is designed to be extensible. Key areas for enhancement:
 - [x] API documentation with FastAPI
 - [x] LocalStack integration for development
 - [x] Comprehensive test suite
-
-### 🎯 **Production Ready**
-
-The system is now **complete and production-ready** with all major features implemented and tested. It provides a robust, secure, and scalable file upload solution suitable for enterprise use.
-
----
-
-**Last Updated:** Analysis Complete - All systems operational and ready for deployment.
