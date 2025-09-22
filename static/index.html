@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure File Upload</title>
+    <style>
+        body { font-family: sans-serif; margin: 2em; }
+        #drop-area { border: 2px dashed #ccc; border-radius: 20px; width: 480px; padding: 20px; text-align: center; }
+        #drop-area.highlight { border-color: purple; }
+        .progress-bar { width: 100%; background-color: #f1f1f1; }
+        .progress-bar-fill { height: 24px; width: 0%; background-color: #4CAF50; text-align: center; color: white; }
+        #uploads-list { list-style-type: none; padding: 0; }
+        #uploads-list li { margin-bottom: 1em; padding: 0.5em; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <h1>Secure File Upload</h1>
+
+    <div id="auth-section">
+        <h2>Login</h2>
+        <form id="login-form">
+            <input type="text" id="username" placeholder="Username" required><br>
+            <input type="password" id="password" placeholder="Password" required><br>
+            <button type="submit">Login</button>
+        </form>
+    </div>
+
+    <div id="upload-section" style="display: none;">
+        <h2>Welcome, <span id="user-info"></span>! <button id="logout-btn">Logout</button></h2>
+        <div id="drop-area">
+            <p>Drag and drop files here or click to select files</p>
+            <input type="file" id="file-elem" multiple accept="*/*" style="display: none;">
+        </div>
+        <div id="progress" style="margin-top: 1em;"></div>
+        
+        <h2>My Uploads</h2>
+        <ul id="uploads-list"></ul>
+    </div>
+
+    <script>
+        const apiBaseUrl = 'http://172.30.77.52:8000';
+        let authToken = null;
+        let websocket = null;
+        let clientId = null;
+
+        const loginForm = document.getElementById('login-form');
+        const authSection = document.getElementById('auth-section');
+        const uploadSection = document.getElementById('upload-section');
+        const userInfo = document.getElementById('user-info');
+        const logoutBtn = document.getElementById('logout-btn');
+        const dropArea = document.getElementById('drop-area');
+        const fileElem = document.getElementById('file-elem');
+        const progressContainer = document.getElementById('progress');
+        const uploadsList = document.getElementById('uploads-list');
+
+        // Event Listeners
+        loginForm.addEventListener('submit', handleLogin);
+        logoutBtn.addEventListener('click', handleLogout);
+        dropArea.addEventListener('click', () => fileElem.click());
+        fileElem.addEventListener('change', (e) => handleFiles(e.target.files));
+
+        // Initialize on page load
+        window.addEventListener('load', initializeApp);
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, preventDefaults, false);
+        });
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropArea.addEventListener(eventName, () => dropArea.classList.add('highlight'), false);
+        });
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, () => dropArea.classList.remove('highlight'), false);
+        });
+
+        dropArea.addEventListener('drop', handleDrop, false);
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function handleDrop(e) {
+            let dt = e.dataTransfer;
+            let files = dt.files;
+            handleFiles(files);
+        }
+
+        function handleFiles(files) {
+            ([...files]).forEach(uploadFile);
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            const formData = new FormData();
+            formData.append('username', username);
+            formData.append('password', password);
+
+            try {
+                const response = await fetch(`${apiBaseUrl}/auth/login`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error('Login failed');
+                }
+
+                const data = await response.json();
+                authToken = data.access_token;
+                localStorage.setItem('authToken', authToken);
+                showUploadSection(data.user.username);
+                connectWebSocket();
+                loadUploads();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        function handleLogout() {
+            disconnectWebSocket();
+            authToken = null;
+            localStorage.removeItem('authToken');
+            authSection.style.display = 'block';
+            uploadSection.style.display = 'none';
+        }
+
+        function showUploadSection(username) {
+            authSection.style.display = 'none';
+            uploadSection.style.display = 'block';
+            userInfo.textContent = username;
+        }
+
+        async function uploadFile(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            const progressBarId = `progress-${file.name}`;
+            progressContainer.innerHTML += `
+                <div id="${progressBarId}">
+                    <p>${file.name}</p>
+                    <div class="progress-bar">
+                        <div class="progress-bar-fill" id="fill-${progressBarId}">0%</div>
+                    </div>
+                    <div class="progress-details" id="details-${progressBarId}">
+                        <small>Starting upload...</small>
+                    </div>
+                </div>
+            `;
+
+            try {
+                const response = await fetch(`${apiBaseUrl}/uploads`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`
+                    },
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Upload failed for ${file.name}`);
+                }
+                
+                const result = await response.json();
+                const uploadId = result.upload_id;
+                
+                // Subscribe to progress updates via websocket
+                if (websocket && websocket.readyState === WebSocket.OPEN) {
+                    websocket.send(JSON.stringify({
+                        type: 'subscribe_upload',
+                        upload_id: uploadId
+                    }));
+                }
+                
+                // Update progress bar with upload ID for tracking
+                const progressDiv = document.getElementById(progressBarId);
+                progressDiv.setAttribute('data-upload-id', uploadId);
+                
+                loadUploads();
+
+            } catch (error) {
+                alert(error.message);
+                showProgress(progressBarId, 0, 'Upload failed');
+            }
+        }
+
+        function showProgress(progressBarId, percent, details = null) {
+            const fill = document.getElementById(`fill-${progressBarId}`);
+            const detailsEl = document.getElementById(`details-${progressBarId}`);
+            
+            if (fill) {
+                fill.style.width = `${percent}%`;
+                fill.textContent = `${Math.round(percent)}%`;
+            }
+            
+            if (detailsEl && details) {
+                detailsEl.innerHTML = `<small>${details}</small>`;
+            }
+        }
+
+        function updateProgressFromWebSocket(uploadId, progress) {
+            // Find the progress bar for this upload
+            const progressDiv = document.querySelector(`[data-upload-id="${uploadId}"]`);
+            if (!progressDiv) return;
+            
+            const progressBarId = progressDiv.id;
+            const percentage = progress.percentage;
+            const uploadedMB = (progress.uploaded_bytes / (1024 * 1024)).toFixed(2);
+            const totalMB = (progress.total_bytes / (1024 * 1024)).toFixed(2);
+            const speedMBps = (progress.current_speed_bps / (1024 * 1024)).toFixed(2);
+            
+            let details = `${uploadedMB}MB / ${totalMB}MB`;
+            if (progress.current_speed_bps > 0) {
+                details += ` • ${speedMBps} MB/s`;
+            }
+            if (progress.estimated_completion) {
+                const eta = new Date(progress.estimated_completion);
+                const now = new Date();
+                const secondsLeft = Math.max(0, Math.round((eta - now) / 1000));
+                if (secondsLeft > 0) {
+                    details += ` • ETA: ${secondsLeft}s`;
+                }
+            }
+            
+            showProgress(progressBarId, percentage, details);
+        }
+
+        async function loadUploads() {
+            if (!authToken) return;
+
+            try {
+                const response = await fetch(`${apiBaseUrl}/uploads`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`
+                    }
+                });
+                const uploads = await response.json();
+                
+                uploadsList.innerHTML = '';
+                uploads.forEach(upload => {
+                    const li = document.createElement('li');
+                    li.textContent = `ID: ${upload.upload_id}, File: ${upload.key}, Status: ${upload.status}`;
+                    uploadsList.appendChild(li);
+                });
+
+            } catch (error) {
+                console.error('Failed to load uploads:', error);
+            }
+        }
+
+        // WebSocket functionality
+        function initializeApp() {
+            // Check if user is already logged in
+            authToken = localStorage.getItem('authToken');
+            if (authToken) {
+                // Verify token is still valid
+                fetch(`${apiBaseUrl}/users/me`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`
+                    }
+                })
+                .then(response => {
+                    if (response.ok) {
+                        return response.json();
+                    } else {
+                        throw new Error('Token expired');
+                    }
+                })
+                .then(user => {
+                    showAuthenticatedState(user.username);
+                    connectWebSocket();
+                })
+                .catch(() => {
+                    localStorage.removeItem('authToken');
+                    authToken = null;
+                });
+            }
+        }
+
+        function connectWebSocket() {
+            if (!authToken) return;
+            
+            // Generate a unique client ID
+            clientId = 'client_' + Math.random().toString(36).substr(2, 9);
+            
+            // Connect to websocket
+            const wsUrl = `ws://172.30.77.52:8000/ws/${clientId}?token=${authToken}`;
+            websocket = new WebSocket(wsUrl);
+            
+            websocket.onopen = function(event) {
+                console.log('WebSocket connected');
+            };
+            
+            websocket.onmessage = function(event) {
+                try {
+                    const message = JSON.parse(event.data);
+                    handleWebSocketMessage(message);
+                } catch (error) {
+                    console.error('Failed to parse WebSocket message:', error);
+                }
+            };
+            
+            websocket.onclose = function(event) {
+                console.log('WebSocket disconnected');
+                // Attempt to reconnect after 5 seconds
+                setTimeout(() => {
+                    if (authToken) {
+                        connectWebSocket();
+                    }
+                }, 5000);
+            };
+            
+            websocket.onerror = function(error) {
+                console.error('WebSocket error:', error);
+            };
+        }
+
+        function handleWebSocketMessage(message) {
+            switch (message.type) {
+                case 'connection_established':
+                    console.log('WebSocket connection established');
+                    break;
+                    
+                case 'upload_progress':
+                    updateProgressFromWebSocket(message.upload_id, message.progress);
+                    break;
+                    
+                case 'subscription_confirmed':
+                    console.log(`Subscribed to upload: ${message.upload_id}`);
+                    break;
+                    
+                case 'error':
+                    console.error('WebSocket error:', message.message);
+                    break;
+                    
+                default:
+                    console.log('Unknown WebSocket message:', message);
+            }
+        }
+
+        function disconnectWebSocket() {
+            if (websocket) {
+                websocket.close();
+                websocket = null;
+            }
+        }
+    </script>
+</body>
+</html>
