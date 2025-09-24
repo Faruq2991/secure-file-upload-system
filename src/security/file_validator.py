@@ -26,13 +26,14 @@ class FileValidator:
         'application/zip',
         'application/x-zip-compressed',
         'application/json',
-        'application/xml'
+        'application/xml',
+        'video/mp4'
     ]
     
     # File extensions for double-checking
     SAFE_EXTENSIONS = {
         '.txt', '.csv', '.pdf', '.doc', '.docx', '.xls', '.xlsx',
-        '.jpg', '.jpeg', '.png', '.gif', '.webp', '.zip', '.json', '.xml'
+        '.jpg', '.jpeg', '.png', '.gif', '.webp', '.zip', '.json', '.xml', '.mp4'
     }
     
     def __init__(self, max_file_size: int = 5 * 1024 * 1024 * 1024,  # 5GB

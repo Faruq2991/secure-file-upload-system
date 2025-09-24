@@ -32,7 +32,7 @@ class Settings:
     
     # Allowed file types
     ALLOWED_FILE_TYPES = os.getenv('ALLOWED_FILE_TYPES', 
-        'text/plain,text/csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png,image/gif,image/webp,application/zip,application/x-zip-compressed,application/json,application/xml'
+        'text/plain,text/csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,image/png,image/gif,image/webp,application/zip,application/x-zip-compressed,application/json,application/xml,video/mp4'
     ).split(',')
     
     # Multipart Upload Configuration

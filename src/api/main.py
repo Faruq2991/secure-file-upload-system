@@ -54,7 +54,8 @@ app.add_middleware(
         "http://127.0.0.1:8080",
         "http://172.30.77.52:8000",
         "http://172.30.77.52:3000",
-        "http://172.30.77.52:8080"
+        "http://172.30.77.52:8080",
+        "http://127.0.0.1:8001"
     ],  # Frontend URLs
     allow_credentials=True,
     allow_methods=["*"],
