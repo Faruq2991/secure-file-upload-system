@@ -49,6 +49,12 @@ class Settings:
     PRESIGNED_URL_EXPIRATION = int(os.getenv('PRESIGNED_URL_EXPIRATION', 3600))  # 1 hour
     UPLOAD_URL_EXPIRATION = int(os.getenv('UPLOAD_URL_EXPIRATION', 900))  # 15 minutes
     
+    # KMS Configuration
+    KMS_KEY_ID = os.getenv('KMS_KEY_ID', 'alias/secure-upload-key')
+    
+    # SNS Configuration
+    SNS_TOPIC_ARN = os.getenv('SNS_TOPIC_ARN', 'arn:aws:sns:us-east-1:000000000000:secure-upload-notifications')
+    
     # Security Configuration
     ENABLE_FILE_VALIDATION = os.getenv('ENABLE_FILE_VALIDATION', 'true').lower() == 'true'
     ENABLE_CONTENT_TYPE_DETECTION = os.getenv('ENABLE_CONTENT_TYPE_DETECTION', 'true').lower() == 'true'

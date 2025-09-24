@@ -9,6 +9,7 @@ from typing import Dict, List, Optional, Any, Callable
 from datetime import datetime, timezone, timedelta
 from enum import Enum
 import asyncio
+import json
 
 from ..security.user_manager import UserSession
 from ..security.rbac_s3_client import RBACEnabledS3Client
@@ -85,6 +86,31 @@ class UploadSession:
     def is_complete(self) -> bool:
         """Check if all parts are uploaded"""
         return all(part.uploaded for part in self.parts)
+
+    def _send_sns_notification(self, upload_session: UploadSession, status: str, message: str):
+        """Send notification to SNS topic."""
+        if not settings.SNS_TOPIC_ARN:
+            return
+
+        try:
+            sns_client = boto3.client('sns', endpoint_url=settings.LOCALSTACK_ENDPOINT if settings.USE_LOCALSTACK else None)
+            notification = {
+                'upload_id': upload_session.upload_id,
+                'file_key': upload_session.key,
+                'bucket_name': upload_session.bucket_name,
+                'status': status,
+                'message': message,
+                'user_id': upload_session.user_session.user_id,
+                'timestamp': datetime.now(timezone.utc).isoformat()
+            }
+            sns_client.publish(
+                TopicArn=settings.SNS_TOPIC_ARN,
+                Message=json.dumps(notification),
+                Subject=f"Upload Status: {status}"
+            )
+            print(f"✉️  SNS notification sent for upload {upload_session.upload_id}")
+        except Exception as e:
+            print(f"❌ Failed to send SNS notification: {e}")
 
 class MultipartUploadManager:
     """
@@ -163,7 +189,8 @@ class MultipartUploadManager:
                 key=key,
                 ContentType=content_type,
                 Metadata=upload_metadata,
-                ServerSideEncryption='AES256'  # LocalStack compatible
+                ServerSideEncryption='aws:kms',
+                SSEKMSKeyId=settings.KMS_KEY_ID
             )
             
             aws_upload_id = aws_response['UploadId']
@@ -247,10 +274,12 @@ class MultipartUploadManager:
             
             # Check results
             if failed_parts:
+                error_message = f"Failed to upload {len(failed_parts)} parts"
                 upload_session.update_status(
                     UploadStatus.FAILED, 
-                    f"Failed to upload {len(failed_parts)} parts"
+                    error_message
                 )
+                self._send_sns_notification(upload_session, 'FAILED', error_message)
                 return False
             
             # Complete multipart upload
@@ -342,7 +371,7 @@ class MultipartUploadManager:
             
             upload_session.update_status(UploadStatus.COMPLETED)
             
-            
+            self._send_sns_notification(upload_session, 'COMPLETED', 'Upload completed successfully')
             
             print(f"🎉 Upload completed successfully: {upload_session.upload_id}")
             print(f"   📁 Location: {response.get('Location', 'N/A')}")
@@ -353,6 +382,7 @@ class MultipartUploadManager:
             
         except Exception as e:
             upload_session.update_status(UploadStatus.FAILED, f"Completion failed: {e}")
+            self._send_sns_notification(upload_session, 'FAILED', f"Completion failed: {e}")
             print(f"❌ Failed to complete upload: {e}")
             return False
     
@@ -402,6 +432,7 @@ class MultipartUploadManager:
             )
             
             upload_session.update_status(UploadStatus.ABORTED)
+            self._send_sns_notification(upload_session, 'ABORTED', 'Upload aborted by user')
             
             print(f"🛑 Upload aborted: {upload_id}")
             return success

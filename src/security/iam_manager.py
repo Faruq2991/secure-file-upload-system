@@ -185,6 +185,22 @@ class IAMManager:
                             "iam:ListAttachedRolePolicies"
                         ],
                         "Resource": "*"
+                    },
+                    {
+                        "Effect": "Allow",
+                        "Action": [
+                            "kms:Encrypt",
+                            "kms:Decrypt",
+                            "kms:ReEncrypt*",
+                            "kms:GenerateDataKey*",
+                            "kms:DescribeKey"
+                        ],
+                        "Resource": "*" # In production, restrict this to the specific key
+                    },
+                    {
+                        "Effect": "Allow",
+                        "Action": "sns:Publish",
+                        "Resource": "*" # In production, restrict this to the specific SNS topic
                     }
                 ]
             }
@@ -221,6 +237,22 @@ class IAMManager:
                                 "s3:prefix": ["uploads/*", "user-uploads/*"]
                             }
                         }
+                    },
+                    {
+                        "Effect": "Allow",
+                        "Action": [
+                            "kms:Encrypt",
+                            "kms:Decrypt",
+                            "kms:ReEncrypt*",
+                            "kms:GenerateDataKey*",
+                            "kms:DescribeKey"
+                        ],
+                        "Resource": "*" # In production, restrict this to the specific key
+                    },
+                    {
+                        "Effect": "Allow",
+                        "Action": "sns:Publish",
+                        "Resource": "*" # In production, restrict this to the specific SNS topic
                     }
                 ]
             }
@@ -251,6 +283,13 @@ class IAMManager:
                                 "s3:prefix": ["uploads/*", "shared/*"]
                             }
                         }
+                    },
+                    {
+                        "Effect": "Allow",
+                        "Action": [
+                            "kms:Decrypt"
+                        ],
+                        "Resource": "*" # In production, restrict this to the specific key
                     }
                 ]
             }

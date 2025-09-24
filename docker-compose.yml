@@ -15,7 +15,7 @@ services:
       - DOCKER_HOST=unix:///var/run/docker.sock
       
       # Services to start
-      - SERVICES=s3,iam,kms,cloudwatch,logs,sts
+      - SERVICES=s3,iam,kms,cloudwatch,logs,sts,sns
       
       # S3 specific configurations
       - S3_SKIP_SIGNATURE_VALIDATION=1

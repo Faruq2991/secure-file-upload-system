@@ -1,5 +1,18 @@
 # Secure File Upload System
 
+## 📖 Table of Contents
+
+- [Analysis Complete: Secure File Upload System](#analysis-complete-secure-file-upload-system-)
+- [Enhanced Features](#-enhanced-features)
+- [Security Features](#-security-features)
+- [System Architecture](#️-system-architecture)
+- [Setup and Installation](#-setup-and-installation)
+- [Quick Start](#-quick-start)
+- [Usage](#-usage)
+- [Testing](#-testing)
+- [Development](#-development)
+- [System Status](#-system-status)
+
 ## Analysis Complete: Secure File Upload System ✅
 
 This project is a **complete, enterprise-grade secure file upload system** that provides role-based access control (RBAC) for managing files stored in Amazon S3. The system has been fully analyzed, completed, and is ready for production use. It includes comprehensive features for file validation, user management, real-time monitoring, and secure access control. The system is built to work with AWS services, and for local development, it uses LocalStack to simulate the AWS environment.
@@ -31,6 +44,11 @@ This project is a **complete, enterprise-grade secure file upload system** that 
 - **IAM Role Management:** The system includes scripts to create and manage IAM roles and policies that correspond to the user roles.
 - **FastAPI Framework:** The API is built using the modern, high-performance FastAPI framework with automatic API documentation.
 
+## 🔒 **Security Features**
+
+- **KMS Encryption:** All files uploaded to S3 are encrypted at rest using AWS Key Management Service (KMS) with a customer-managed key (CMK). This provides an additional layer of security and control over the encryption keys.
+- **SNS Notifications:** The system sends real-time notifications using AWS Simple Notification Service (SNS) for important events such as successful uploads, failed uploads, and aborted uploads. This allows for immediate action and monitoring of the system.
+
 ## 🏗️ **System Architecture**
 
 The system is composed of the following components:
@@ -39,7 +57,9 @@ The system is composed of the following components:
 - **WebSocket Server:** Real-time communication for upload progress tracking and system notifications.
 - **Amazon S3:** Used as the storage backend for all uploaded files with server-side encryption.
 - **Amazon IAM:** Manages roles and permissions to ensure secure access to S3 resources.
-- **LocalStack:** A local development environment that simulates AWS services, including S3 and IAM.
+- **Amazon KMS:** Manages the encryption keys for server-side encryption of files in S3.
+- **Amazon SNS:** Sends notifications for upload events.
+- **LocalStack:** A local development environment that simulates AWS services, including S3, IAM, KMS, and SNS.
 - **Docker:** Used to run the LocalStack environment.
 - **Modern Frontend:** HTML5 drag-and-drop interface with real-time progress tracking.
 
@@ -53,7 +73,7 @@ The application logic is organized into the following modules:
 - `src/monitoring/`: Real-time upload tracking, progress metrics, and admin dashboard
 - `src/config/`: Application settings and configuration management
 - `static/`: Modern web frontend with drag-and-drop upload and real-time progress
-- `scripts/`: Utility scripts for setting up the development environment, including creating S3 buckets and IAM roles
+- `scripts/`: Utility scripts for setting up the development environment, including creating S3 buckets, IAM roles, KMS keys, and SNS topics
 - `tests/`: Comprehensive test suite with unit and integration tests
 
 ## Setup and Installation
@@ -100,11 +120,13 @@ To set up the project for local development, follow these steps:
     python scripts/verify_setup.py
     ```
 
-8.  **Set up the S3 buckets and IAM roles:**
-    Run the setup scripts to create the necessary S3 buckets and IAM roles:
+8.  **Set up the S3 buckets, IAM roles, KMS key and SNS topic:**
+    Run the setup scripts to create the necessary AWS resources:
     ```bash
     python scripts/setup_buckets.py setup
     python scripts/setup_iam_roles.py setup
+    python scripts/setup_kms.py
+    python scripts/setup_sns.py
     ```
 
 ## 🚀 **Quick Start**
@@ -204,6 +226,8 @@ The system uses environment variables for configuration. Key variables include:
 - `DEFAULT_BUCKET_NAME`: S3 bucket name for uploads
 - `MAX_FILE_SIZE`: Maximum file size limit
 - `ALLOWED_FILE_TYPES`: Comma-separated list of allowed MIME types
+- `KMS_KEY_ID`: The ID or alias of the KMS key to use for encryption.
+- `SNS_TOPIC_ARN`: The ARN of the SNS topic to send notifications to.
 
 ### Adding New Features
 
@@ -229,3 +253,5 @@ The system is designed to be extensible. Key areas for enhancement:
 - [x] API documentation with FastAPI
 - [x] LocalStack integration for development
 - [x] Comprehensive test suite
+- [x] KMS encryption for files at rest
+- [x] SNS notifications for upload events
